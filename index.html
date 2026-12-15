@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SPS Project Hub — Worker Safety</title>
+<style>
+  :root{
+    --bg:#0f1115; --card:#1a1d24; --line:#2a2f3a;
+    --txt:#e6e9ef; --muted:#8b93a1;
+    --ok:#4caf50; --bad:#ff5252; --warn:#ffb300; --accent:#4f8cff;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+    background:var(--bg); color:var(--txt); padding:24px;
+  }
+  header{
+    display:flex; align-items:center; justify-content:space-between;
+    margin-bottom:24px; flex-wrap:wrap; gap:12px;
+  }
+  h1{font-size:1.25rem; margin:0; letter-spacing:.3px}
+  .dot{
+    display:inline-block; width:10px; height:10px; border-radius:50%;
+    background:var(--muted); margin-right:8px; vertical-align:middle;
+  }
+  .dot.live{background:var(--ok); box-shadow:0 0 8px var(--ok)}
+  .dot.dead{background:var(--bad)}
+  .grid{
+    display:grid; gap:16px;
+    grid-template-columns:repeat(auto-fill,minmax(190px,1fr));
+    margin-bottom:24px;
+  }
+  .card{
+    background:var(--card); border:1px solid var(--line);
+    border-radius:12px; padding:16px;
+  }
+  .label{font-size:.78rem; color:var(--muted); text-transform:uppercase; letter-spacing:.6px}
+  .value{font-size:1.7rem; font-weight:700; margin-top:6px; word-break:break-word}
+  .unit{font-size:.9rem; font-weight:400; color:var(--muted); margin-left:4px}
+  .ok{color:var(--ok)} .bad{color:var(--bad)} .warn{color:var(--warn)}
+  .banner{
+    padding:14px 18px; border-radius:12px; margin-bottom:24px;
+    font-weight:600; display:none;
+  }
+  .banner.show{display:block}
+  .banner.blocked{background:rgba(255,82,82,.12); border:1px solid var(--bad); color:var(--bad)}
+  .banner.ready{background:rgba(76,175,80,.12); border:1px solid var(--ok); color:var(--ok)}
+  .meta{
+    display:flex; gap:24px; flex-wrap:wrap;
+    color:var(--muted); font-size:.85rem; margin-bottom:16px;
+  }
+  pre{
+    background:var(--card); border:1px solid var(--line);
+    border-radius:12px; padding:16px; overflow:auto;
+    font-size:.82rem; color:var(--muted);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1><span id="connDot" class="dot"></span>SPS Project Hub — Worker Safety</h1>
+  <div class="meta">
+    <span>ESP32: <strong id="msAgo">–</strong></span>
+    <span>Cards: <strong id="cardCount">0</strong></span>
+  </div>
+</header>
+
+<div id="banner" class="banner"></div>
+
+<div class="grid">
+  <div class="card">
+    <div class="label">Temperature</div>
+    <div class="value" id="temp">–</div>
+  </div>
+  <div class="card">
+    <div class="label">Humidity</div>
+    <div class="value" id="hum">–</div>
+  </div>
+  <div class="card">
+    <div class="label">Gas (ADC)</div>
+    <div class="value" id="gas">–</div>
+  </div>
+  <div class="card">
+    <div class="label">Flame</div>
+    <div class="value" id="fire">–</div>
+  </div>
+  <div class="card">
+    <div class="label">Last Card</div>
+    <div class="value" id="who" style="font-size:1.1rem">–</div>
+  </div>
+  <div class="card">
+    <div class="label">Result</div>
+    <div class="value" id="result" style="font-size:1.1rem">–</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="label" style="margin-bottom:8px">Raw payload</div>
+  <pre id="raw">waiting for ESP32…</pre>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
+
+// ⚠️ These are public in the page source. That's normal for Firebase web apps.
+// Security comes from RTDB rules + rotating your database secret.
+const firebaseConfig = {
+  apiKey: "AIzaSyAHTLs9Rau3f5-WKMZ191fj47jFGFDssLY",
+  authDomain: "project-4bef9.firebaseapp.com",
+  databaseURL: "https://project-4bef9-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "project-4bef9",
+  storageBucket: "project-4bef9.firebasestorage.app",
+  messagingSenderId: "1938989458",
+  appId: "1:1938989458:web:c514ce1e4b448d4d78a14b"
+};
+
+const app = initializeApp(firebaseConfig);
+const db  = getDatabase(app);
+
+const $ = id => document.getElementById(id);
+const setText = (id, txt, cls) => {
+  const el = $(id);
+  el.textContent = txt;
+  if (cls !== undefined) el.className = "value " + cls;
+};
+
+const MAX_STALE_MS = 8000; // ESP32 pushes every 2s; 8s = stale
+let lastDeviceMs = 0;
+let cardScans = 0;
+let lastWho = "";
+
+onValue(ref(db, "device"), snap => {
+  const d = snap.val();
+  if (!d) { $("raw").textContent = "waiting for ESP32…"; return; }
+
+  // --- values ---
+  const tempOk = typeof d.temp === "number" && d.temp > -900;
+  const humOk  = typeof d.hum  === "number" && d.hum  > -900;
+
+  setText("temp",
+    tempOk ? d.temp.toFixed(1) + " °C" : "DHT ERR",
+    tempOk ? (d.temp >= 40 ? "bad" : "ok") : "bad"
+  );
+  setText("hum",
+    humOk ? d.hum.toFixed(0) + " %" : "DHT ERR",
+    humOk ? "ok" : "bad"
+  );
+  setText("gas", d.gas ?? "–",
+    d.alarm ? "bad" : (d.gas < 5 ? "warn" : "ok")
+  );
+  setText("fire", d.fire ? "FIRE" : "OK",
+    d.fire ? "bad" : "ok"
+  );
+
+  // --- last card ---
+  setText("who", d.who || "–", "");
+  setText("result", d.result || "–",
+    d.result === "ACCESS GRANTED" ? "ok"
+    : d.result === "ACCESS DENIED"  ? "bad"
+    : d.result === "ENTRY BLOCKED"  ? "bad"
+    : ""
+  );
+
+  // count distinct scans
+  if (d.who && d.who !== lastWho) {
+    lastWho = d.who;
+    cardScans++;
+    $("cardCount").textContent = cardScans;
+  }
+
+  // --- banner ---
+  const banner = $("banner");
+  if (d.blocked) {
+    banner.className = "banner blocked show";
+    banner.textContent = "⛔ " + (d.reason || "ENTRY BLOCKED");
+  } else {
+    banner.className = "banner ready show";
+    banner.textContent = "✅ System ready — scan RFID card";
+  }
+
+  // --- raw ---
+  $("raw").textContent = JSON.stringify(d, null, 2);
+
+  // --- connection ---
+  if (typeof d.ms === "number") lastDeviceMs = Date.now();
+  $("connDot").className = "dot live";
+});
+
+// staleness check every second
+setInterval(() => {
+  const stale = Date.now() - lastDeviceMs > MAX_STALE_MS;
+  const dot = $("connDot");
+  dot.className = "dot " + (stale ? "dead" : "live");
+  $("msAgo").textContent = stale
+    ? "offline"
+    : Math.round((Date.now() - lastDeviceMs) / 1000) + "s ago";
+}, 1000);
+</script>
+</body>
+</html>
