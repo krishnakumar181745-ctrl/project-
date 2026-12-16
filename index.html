@@ -1,222 +1,225 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SPS Project Hub — Worker Safety Dashboard</title>
-<style>
-  :root{
-    --bg:#f4f6f9;
-    --surface:#ffffff;
-    --surface-2:#f8fafc;
-    --line:#e2e8f0;
-    --line-strong:#cbd5e1;
-    --txt:#0f172a;
-    --txt-2:#475569;
-    --muted:#94a3b8;
-    --brand:#1e40af;
-    --brand-2:#3b82f6;
-    --ok:#059669;
-    --ok-bg:#ecfdf5;
-    --bad:#dc2626;
-    --bad-bg:#fef2f2;
-    --warn:#d97706;
-    --warn-bg:#fffbeb;
-    --shadow:0 1px 3px rgba(15,23,42,.08), 0 1px 2px rgba(15,23,42,.04);
-    --shadow-lg:0 10px 25px rgba(15,23,42,.08), 0 4px 10px rgba(15,23,42,.04);
-    --radius:10px;
-  }
-  *{box-sizing:border-box}
-  html,body{margin:0;padding:0}
-  body{
-    font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
-    background:var(--bg); color:var(--txt);
-    font-size:14px; line-height:1.5;
-    -webkit-font-smoothing:antialiased;
-  }
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Worker Safety & Hazard-Zone Access Control</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --line: #e2e8f0;
+      --line-strong: #cbd5e1;
+      --txt: #0f172a;
+      --txt-2: #475569;
+      --muted: #94a3b8;
+      --brand: #1e40af;
+      --brand-2: #3b82f6;
+      --ok: #059669;
+      --ok-bg: #ecfdf5;
+      --bad: #dc2626;
+      --bad-bg: #fef2f2;
+      --warn: #d97706;
+      --warn-bg: #fffbeb;
+      --shadow: 0 1px 3px rgba(15, 23, 42, .08), 0 1px 2px rgba(15, 23, 42, .04);
+      --shadow-lg: 0 10px 25px rgba(15, 23, 42, .08), 0 4px 10px rgba(15, 23, 42, .04);
+      --radius: 10px;
+    }
 
-  /* ---------- Top bar ---------- */
-  .topbar{
-    background:var(--surface); border-bottom:1px solid var(--line);
-    padding:0 28px; height:64px;
-    display:flex; align-items:center; justify-content:space-between;
-    position:sticky; top:0; z-index:50;
-  }
-  .brand{display:flex; align-items:center; gap:12px}
-  .brand-mark{
-    width:36px; height:36px; border-radius:8px;
-    background:linear-gradient(135deg,var(--brand),var(--brand-2));
-    display:flex; align-items:center; justify-content:center;
-    color:#fff; font-weight:800; font-size:16px; letter-spacing:-.5px;
-  }
-  .brand-text h1{font-size:15px; font-weight:700; margin:0; letter-spacing:-.2px}
-  .brand-text p{font-size:12px; color:var(--muted); margin:0}
-  .topbar-right{display:flex; align-items:center; gap:20px}
-  .conn{
-    display:flex; align-items:center; gap:8px;
-    font-size:13px; color:var(--txt-2);
-  }
-  .conn-dot{
-    width:8px; height:8px; border-radius:50%; background:var(--muted);
-  }
-  .conn-dot.live{background:var(--ok); box-shadow:0 0 0 3px rgba(5,150,105,.15)}
-  .conn-dot.dead{background:var(--bad); box-shadow:0 0 0 3px rgba(220,38,38,.15)}
-  .clock{font-size:13px; color:var(--txt-2); font-variant-numeric:tabular-nums}
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--txt);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
 
-  /* ---------- Layout ---------- */
-  .container{max-width:1400px; margin:0 auto; padding:24px 28px}
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--line);
+      padding: 0 28px;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-mark {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, var(--brand), var(--brand-2));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-weight: 800;
+      font-size: 16px;
+      letter-spacing: -.5px;
+    }
+    .brand-text h1 { font-size: 15px; font-weight: 700; margin: 0; letter-spacing: -.2px; }
+    .brand-text p { font-size: 12px; color: var(--muted); margin: 0; }
+    .topbar-right { display: flex; align-items: center; gap: 20px; }
+    .conn { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--txt-2); }
+    .conn-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+    .conn-dot.live { background: var(--ok); box-shadow: 0 0 0 3px rgba(5, 150, 105, .15); }
+    .conn-dot.dead { background: var(--bad); box-shadow: 0 0 0 3px rgba(220, 38, 38, .15); }
+    .clock { font-size: 13px; color: var(--txt-2); font-variant-numeric: tabular-nums; }
 
-  /* ---------- Status banner ---------- */
-  .status-banner{
-    background:var(--surface); border:1px solid var(--line);
-    border-left:4px solid var(--muted);
-    border-radius:var(--radius); padding:16px 20px;
-    display:flex; align-items:center; gap:14px;
-    margin-bottom:24px; box-shadow:var(--shadow);
-  }
-  .status-banner.ok{border-left-color:var(--ok); background:var(--ok-bg)}
-  .status-banner.bad{border-left-color:var(--bad); background:var(--bad-bg)}
-  .status-banner.warn{border-left-color:var(--warn); background:var(--warn-bg)}
-  .status-icon{font-size:20px}
-  .status-text{font-weight:600; font-size:14px}
-  .status-sub{font-size:12px; color:var(--txt-2); margin-top:2px}
+    .container { max-width: 1400px; margin: 0 auto; padding: 24px 28px; }
 
-  /* ---------- KPI grid ---------- */
-  .kpi-grid{
-    display:grid; gap:16px; margin-bottom:24px;
-    grid-template-columns:repeat(auto-fill,minmax(220px,1fr));
-  }
-  .kpi{
-    background:var(--surface); border:1px solid var(--line);
-    border-radius:var(--radius); padding:18px 20px;
-    box-shadow:var(--shadow);
-    transition:box-shadow .15s;
-  }
-  .kpi:hover{box-shadow:var(--shadow-lg)}
-  .kpi-header{
-    display:flex; align-items:center; justify-content:space-between;
-    margin-bottom:10px;
-  }
-  .kpi-label{
-    font-size:11px; font-weight:600; color:var(--muted);
-    text-transform:uppercase; letter-spacing:.6px;
-  }
-  .kpi-icon{
-    width:28px; height:28px; border-radius:6px;
-    background:var(--surface-2); display:flex;
-    align-items:center; justify-content:center;
-    font-size:14px; color:var(--txt-2);
-  }
-  .kpi-value{
-    font-size:26px; font-weight:700; letter-spacing:-.5px;
-    font-variant-numeric:tabular-nums; line-height:1.1;
-  }
-  .kpi-unit{font-size:13px; font-weight:500; color:var(--muted); margin-left:4px}
-  .kpi-foot{
-    font-size:12px; color:var(--txt-2); margin-top:8px;
-    display:flex; align-items:center; gap:6px;
-  }
-  .kpi-value.ok{color:var(--ok)}
-  .kpi-value.bad{color:var(--bad)}
-  .kpi-value.warn{color:var(--warn)}
+    .status-banner {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-left: 4px solid var(--muted);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 24px;
+      box-shadow: var(--shadow);
+    }
+    .status-banner.ok { border-left-color: var(--ok); background: var(--ok-bg); }
+    .status-banner.bad { border-left-color: var(--bad); background: var(--bad-bg); }
+    .status-banner.warn { border-left-color: var(--warn); background: var(--warn-bg); }
+    .status-icon { font-size: 20px; }
+    .status-text { font-weight: 600; font-size: 14px; }
+    .status-sub { font-size: 12px; color: var(--txt-2); margin-top: 2px; }
 
-  /* ---------- Two-col section ---------- */
-  .two-col{
-    display:grid; gap:16px; margin-bottom:24px;
-    grid-template-columns:2fr 1fr;
-  }
-  @media(max-width:900px){.two-col{grid-template-columns:1fr}}
+    .kpi-grid {
+      display: grid;
+      gap: 16px;
+      margin-bottom: 24px;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    }
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      box-shadow: var(--shadow);
+      transition: box-shadow .15s;
+    }
+    .kpi:hover { box-shadow: var(--shadow-lg); }
+    .kpi-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .kpi-label { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; }
+    .kpi-icon {
+      width: 28px; height: 28px; border-radius: 6px;
+      background: var(--surface-2);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px; color: var(--txt-2);
+    }
+    .kpi-value { font-size: 26px; font-weight: 700; letter-spacing: -.5px; font-variant-numeric: tabular-nums; line-height: 1.1; }
+    .kpi-unit { font-size: 13px; font-weight: 500; color: var(--muted); margin-left: 4px; }
+    .kpi-foot { font-size: 12px; color: var(--txt-2); margin-top: 8px; display: flex; align-items: center; gap: 6px; }
+    .kpi-value.ok { color: var(--ok); }
+    .kpi-value.bad { color: var(--bad); }
+    .kpi-value.warn { color: var(--warn); }
 
-  .panel{
-    background:var(--surface); border:1px solid var(--line);
-    border-radius:var(--radius); box-shadow:var(--shadow);
-    overflow:hidden;
-  }
-  .panel-header{
-    padding:14px 20px; border-bottom:1px solid var(--line);
-    display:flex; align-items:center; justify-content:space-between;
-  }
-  .panel-title{font-size:14px; font-weight:600; margin:0}
-  .panel-sub{font-size:12px; color:var(--muted)}
-  .panel-body{padding:20px}
+    .two-col {
+      display: grid;
+      gap: 16px;
+      margin-bottom: 24px;
+      grid-template-columns: 2fr 1fr;
+    }
+    @media(max-width: 900px) { .two-col { grid-template-columns: 1fr; } }
 
-  /* ---------- Chart ---------- */
-  .chart-wrap{position:relative; height:220px}
-  canvas{width:100%; height:100%; display:block}
-  .chart-legend{
-    display:flex; gap:16px; margin-top:12px; font-size:12px; color:var(--txt-2);
-  }
-  .legend-item{display:flex; align-items:center; gap:6px}
-  .legend-dot{width:8px; height:8px; border-radius:2px}
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .panel-header {
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .panel-title { font-size: 14px; font-weight: 600; margin: 0; }
+    .panel-sub { font-size: 12px; color: var(--muted); }
+    .panel-body { padding: 20px; }
 
-  /* ---------- Stats list ---------- */
-  .stat-list{display:flex; flex-direction:column; gap:2px}
-  .stat-row{
-    display:flex; align-items:center; justify-content:space-between;
-    padding:10px 0; border-bottom:1px solid var(--line);
-  }
-  .stat-row:last-child{border-bottom:none}
-  .stat-label{font-size:13px; color:var(--txt-2)}
-  .stat-value{font-size:14px; font-weight:600; font-variant-numeric:tabular-nums}
+    .chart-wrap { position: relative; height: 220px; }
+    canvas { width: 100%; height: 100%; display: block; }
+    .chart-legend { display: flex; gap: 16px; margin-top: 12px; font-size: 12px; color: var(--txt-2); }
+    .legend-item { display: flex; align-items: center; gap: 6px; }
+    .legend-dot { width: 8px; height: 8px; border-radius: 2px; }
 
-  /* ---------- Log table ---------- */
-  .log-panel{margin-bottom:24px}
-  .log-controls{display:flex; gap:8px; align-items:center}
-  .btn{
-    background:var(--surface); border:1px solid var(--line-strong);
-    border-radius:6px; padding:7px 14px; font-size:12px;
-    font-weight:600; color:var(--txt-2); cursor:pointer;
-    transition:all .15s;
-  }
-  .btn:hover{background:var(--surface-2); border-color:var(--muted); color:var(--txt)}
-  .btn.primary{background:var(--brand); border-color:var(--brand); color:#fff}
-  .btn.primary:hover{background:#1e3a8a; border-color:#1e3a8a}
+    .stat-list { display: flex; flex-direction: column; gap: 2px; }
+    .stat-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--line); }
+    .stat-row:last-child { border-bottom: none; }
+    .stat-label { font-size: 13px; color: var(--txt-2); }
+    .stat-value { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
 
-  .table-wrap{max-height:340px; overflow-y:auto}
-  table{width:100%; border-collapse:collapse; font-size:13px}
-  thead th{
-    position:sticky; top:0; background:var(--surface-2);
-    padding:10px 16px; text-align:left; font-weight:600;
-    font-size:11px; text-transform:uppercase; letter-spacing:.5px;
-    color:var(--muted); border-bottom:1px solid var(--line);
-  }
-  tbody td{
-    padding:10px 16px; border-bottom:1px solid var(--line);
-    font-variant-numeric:tabular-nums;
-  }
-  tbody tr:hover{background:var(--surface-2)}
-  tbody tr:last-child td{border-bottom:none}
+    .log-panel { margin-bottom: 24px; }
+    .log-controls { display: flex; gap: 8px; align-items: center; }
+    .btn {
+      background: var(--surface);
+      border: 1px solid var(--line-strong);
+      border-radius: 6px;
+      padding: 7px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--txt-2);
+      cursor: pointer;
+      transition: all .15s;
+    }
+    .btn:hover { background: var(--surface-2); border-color: var(--muted); color: var(--txt); }
+    .btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+    .btn.primary:hover { background: #1e3a8a; border-color: #1e3a8a; }
 
-  .pill{
-    display:inline-block; padding:2px 8px; border-radius:4px;
-    font-size:11px; font-weight:600; letter-spacing:.2px;
-  }
-  .pill.ok{background:var(--ok-bg); color:var(--ok)}
-  .pill.bad{background:var(--bad-bg); color:var(--bad)}
-  .pill.warn{background:var(--warn-bg); color:var(--warn)}
-  .pill.neutral{background:var(--surface-2); color:var(--txt-2)}
+    .table-wrap { max-height: 340px; overflow-y: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    thead th {
+      position: sticky; top: 0; background: var(--surface-2);
+      padding: 10px 16px; text-align: left; font-weight: 600;
+      font-size: 11px; text-transform: uppercase; letter-spacing: .5px;
+      color: var(--muted); border-bottom: 1px solid var(--line);
+    }
+    tbody td { padding: 10px 16px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+    tbody tr:hover { background: var(--surface-2); }
+    tbody tr:last-child td { border-bottom: none; }
 
-  .empty-state{
-    padding:48px 20px; text-align:center; color:var(--muted);
-    font-size:13px;
-  }
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: .2px;
+    }
+    .pill.ok { background: var(--ok-bg); color: var(--ok); }
+    .pill.bad { background: var(--bad-bg); color: var(--bad); }
+    .pill.warn { background: var(--warn-bg); color: var(--warn); }
+    .pill.neutral { background: var(--surface-2); color: var(--txt-2); }
 
-  /* ---------- Footer ---------- */
-  footer{
-    text-align:center; padding:24px; color:var(--muted);
-    font-size:12px; border-top:1px solid var(--line); margin-top:32px;
-  }
-</style>
+    .empty-state { padding: 48px 20px; text-align: center; color: var(--muted); font-size: 13px; }
+
+    footer {
+      text-align: center; padding: 24px; color: var(--muted);
+      font-size: 12px; border-top: 1px solid var(--line); margin-top: 32px;
+    }
+  </style>
 </head>
 <body>
 
-<!-- ---------- Top bar ---------- -->
 <div class="topbar">
   <div class="brand">
-    <div class="brand-mark">SPS</div>
+    <div class="brand-mark">AC</div>
     <div class="brand-text">
-      <h1>Worker Safety Dashboard</h1>
-      <p>SPS Project Hub · Classroom Demo</p>
+      <h1>Hazard-Zone Access Control</h1>
+      <p>RFID Worker Safety · Real-time Dashboard</p>
     </div>
   </div>
   <div class="topbar-right">
@@ -230,73 +233,47 @@
 
 <div class="container">
 
-  <!-- ---------- Status banner ---------- -->
   <div id="statusBanner" class="status-banner">
     <div class="status-icon" id="statusIcon">⏳</div>
     <div>
-      <div class="status-text" id="statusText">Waiting for ESP32 data…</div>
+      <div class="status-text" id="statusText">Waiting for device data…</div>
       <div class="status-sub" id="statusSub">No payload received yet</div>
     </div>
   </div>
 
-  <!-- ---------- KPI cards ---------- -->
   <div class="kpi-grid">
     <div class="kpi">
-      <div class="kpi-header">
-        <span class="kpi-label">Temperature</span>
-        <span class="kpi-icon">🌡</span>
-      </div>
+      <div class="kpi-header"><span class="kpi-label">Temperature</span><span class="kpi-icon">🌡</span></div>
       <div class="kpi-value" id="kpiTemp">–</div>
       <div class="kpi-foot" id="kpiTempFoot">Limit 40 °C</div>
     </div>
-
     <div class="kpi">
-      <div class="kpi-header">
-        <span class="kpi-label">Humidity</span>
-        <span class="kpi-icon">💧</span>
-      </div>
+      <div class="kpi-header"><span class="kpi-label">Humidity</span><span class="kpi-icon">💧</span></div>
       <div class="kpi-value" id="kpiHum">–</div>
       <div class="kpi-foot">DHT11 sensor</div>
     </div>
-
     <div class="kpi">
-      <div class="kpi-header">
-        <span class="kpi-label">Gas Level</span>
-        <span class="kpi-icon">🔥</span>
-      </div>
+      <div class="kpi-header"><span class="kpi-label">Gas Level</span><span class="kpi-icon">🔥</span></div>
       <div class="kpi-value" id="kpiGas">–</div>
       <div class="kpi-foot" id="kpiGasFoot">MQ-2 ADC count</div>
     </div>
-
     <div class="kpi">
-      <div class="kpi-header">
-        <span class="kpi-label">Flame Sensor</span>
-        <span class="kpi-icon">🚨</span>
-      </div>
+      <div class="kpi-header"><span class="kpi-label">Flame Sensor</span><span class="kpi-icon">🚨</span></div>
       <div class="kpi-value" id="kpiFire">–</div>
       <div class="kpi-foot" id="kpiFireFoot">Digital output</div>
     </div>
-
     <div class="kpi">
-      <div class="kpi-header">
-        <span class="kpi-label">Last Card</span>
-        <span class="kpi-icon">🪪</span>
-      </div>
+      <div class="kpi-header"><span class="kpi-label">Last Card</span><span class="kpi-icon">🪪</span></div>
       <div class="kpi-value" id="kpiWho" style="font-size:16px">–</div>
       <div class="kpi-foot" id="kpiWhoFoot">RFID scan</div>
     </div>
-
     <div class="kpi">
-      <div class="kpi-header">
-        <span class="kpi-label">Result</span>
-        <span class="kpi-icon">✓</span>
-      </div>
+      <div class="kpi-header"><span class="kpi-label">Access Result</span><span class="kpi-icon">✓</span></div>
       <div class="kpi-value" id="kpiResult" style="font-size:16px">–</div>
-      <div class="kpi-foot" id="kpiResultFoot">Access decision</div>
+      <div class="kpi-foot" id="kpiResultFoot">Decision</div>
     </div>
   </div>
 
-  <!-- ---------- Chart + stats ---------- -->
   <div class="two-col">
     <div class="panel">
       <div class="panel-header">
@@ -316,41 +293,20 @@
     </div>
 
     <div class="panel">
-      <div class="panel-header">
-        <h2 class="panel-title">Session Statistics</h2>
-      </div>
+      <div class="panel-header"><h2 class="panel-title">Session Statistics</h2></div>
       <div class="panel-body">
         <div class="stat-list">
-          <div class="stat-row">
-            <span class="stat-label">Total scans</span>
-            <span class="stat-value" id="statScans">0</span>
-          </div>
-          <div class="stat-row">
-            <span class="stat-label">Access granted</span>
-            <span class="stat-value" id="statGranted" style="color:var(--ok)">0</span>
-          </div>
-          <div class="stat-row">
-            <span class="stat-label">Access denied</span>
-            <span class="stat-value" id="statDenied" style="color:var(--bad)">0</span>
-          </div>
-          <div class="stat-row">
-            <span class="stat-label">Blocked events</span>
-            <span class="stat-value" id="statBlocked" style="color:var(--warn)">0</span>
-          </div>
-          <div class="stat-row">
-            <span class="stat-label">Log entries</span>
-            <span class="stat-value" id="statLog">0</span>
-          </div>
-          <div class="stat-row">
-            <span class="stat-label">Session uptime</span>
-            <span class="stat-value" id="statUptime">00:00:00</span>
-          </div>
+          <div class="stat-row"><span class="stat-label">Total scans</span><span class="stat-value" id="statScans">0</span></div>
+          <div class="stat-row"><span class="stat-label">Access granted</span><span class="stat-value" id="statGranted" style="color:var(--ok)">0</span></div>
+          <div class="stat-row"><span class="stat-label">Access denied</span><span class="stat-value" id="statDenied" style="color:var(--bad)">0</span></div>
+          <div class="stat-row"><span class="stat-label">Blocked events</span><span class="stat-value" id="statBlocked" style="color:var(--warn)">0</span></div>
+          <div class="stat-row"><span class="stat-label">Log entries</span><span class="stat-value" id="statLog">0</span></div>
+          <div class="stat-row"><span class="stat-label">Session uptime</span><span class="stat-value" id="statUptime">00:00:00</span></div>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- ---------- Log table ---------- -->
   <div class="panel log-panel">
     <div class="panel-header">
       <div>
@@ -385,7 +341,7 @@
 </div>
 
 <footer>
-  SPS Project Hub · Worker Safety Monitoring · Classroom demonstration only
+  RFID-Based Worker Safety &amp; Hazard-Zone Access Control · Real-time monitoring
 </footer>
 
 <script type="module">
@@ -403,32 +359,28 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
-const db  = getDatabase(app);
+const db = getDatabase(app);
 
 const $ = id => document.getElementById(id);
 
-// ---------- State ----------
 const MAX_SAMPLES = 60;
 const MAX_LOG = 200;
 const STALE_MS = 8000;
 
-let samples = [];          // {t, temp, gas}
-let logs = [];             // {time, temp, hum, gas, fire, who, result, blocked}
-let stats = { scans:0, granted:0, denied:0, blocked:0 };
+let samples = [];
+let logs = [];
+let stats = { scans: 0, granted: 0, denied: 0, blocked: 0 };
 let lastDeviceMs = 0;
 let sessionStart = Date.now();
 let lastWho = "";
-let lastResult = "";
+let lastLogKey = "";
 let lastBlocked = false;
-let lastBlockReason = "";
 
-// ---------- Clock ----------
 setInterval(() => {
   const d = new Date();
   $("clock").textContent = d.toLocaleTimeString('en-GB');
 }, 1000);
 
-// ---------- Uptime ----------
 setInterval(() => {
   const s = Math.floor((Date.now() - sessionStart) / 1000);
   const h = String(Math.floor(s / 3600)).padStart(2, '0');
@@ -437,7 +389,6 @@ setInterval(() => {
   $("statUptime").textContent = `${h}:${m}:${sec}`;
 }, 1000);
 
-// ---------- Chart (canvas, no library) ----------
 const canvas = $("chart");
 const ctx = canvas.getContext("2d");
 
@@ -460,7 +411,7 @@ function drawChart() {
     ctx.fillStyle = "#94a3b8";
     ctx.font = "13px system-ui";
     ctx.textAlign = "center";
-    ctx.fillText("Collecting data…", w/2, h/2);
+    ctx.fillText("Collecting data…", w / 2, h / 2);
     return;
   }
 
@@ -468,17 +419,14 @@ function drawChart() {
   const cw = w - pad.l - pad.r;
   const ch = h - pad.t - pad.b;
 
-  // temp range
   const temps = samples.map(s => s.temp).filter(v => v > -900);
   const tMin = Math.min(...temps, 20) - 2;
   const tMax = Math.max(...temps, 40) + 2;
 
-  // gas range
   const gas = samples.map(s => s.gas);
   const gMin = 0;
   const gMax = Math.max(...gas, 2000) * 1.1;
 
-  // grid lines
   ctx.strokeStyle = "#e2e8f0";
   ctx.lineWidth = 1;
   for (let i = 0; i <= 4; i++) {
@@ -489,7 +437,6 @@ function drawChart() {
     ctx.stroke();
   }
 
-  // labels (temp left)
   ctx.fillStyle = "#94a3b8";
   ctx.font = "11px system-ui";
   ctx.textAlign = "right";
@@ -498,7 +445,6 @@ function drawChart() {
     const val = tMax - (tMax - tMin) * (i / 4);
     ctx.fillText(val.toFixed(0), pad.l - 8, y + 4);
   }
-  // gas right
   ctx.textAlign = "left";
   for (let i = 0; i <= 4; i++) {
     const y = pad.t + (ch / 4) * i;
@@ -509,7 +455,6 @@ function drawChart() {
   const n = samples.length;
   const xStep = cw / (MAX_SAMPLES - 1);
 
-  // temp line
   ctx.strokeStyle = "#3b82f6";
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -521,14 +466,12 @@ function drawChart() {
   });
   ctx.stroke();
 
-  // temp fill
   ctx.fillStyle = "rgba(59,130,246,.08)";
-  ctx.lineTo(pad.l + (n-1) * xStep, pad.t + ch);
+  ctx.lineTo(pad.l + (n - 1) * xStep, pad.t + ch);
   ctx.lineTo(pad.l, pad.t + ch);
   ctx.closePath();
   ctx.fill();
 
-  // gas line
   ctx.strokeStyle = "#f59e0b";
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -540,7 +483,6 @@ function drawChart() {
   ctx.stroke();
 }
 
-// ---------- Render helpers ----------
 function setKpi(id, value, unit, cls) {
   const el = $(id);
   el.innerHTML = value + (unit ? `<span class="kpi-unit">${unit}</span>` : "");
@@ -552,12 +494,12 @@ function renderBanner(blocked, reason) {
   if (blocked) {
     b.className = "status-banner bad";
     $("statusIcon").textContent = "⛔";
-    $("statusText").textContent = "System blocked — " + (reason || "alert active");
-    $("statusSub").textContent = "Entry events are being denied until the condition clears";
+    $("statusText").textContent = "Zone blocked — " + (reason || "hazard alert");
+    $("statusSub").textContent = "Entry denied until conditions are safe";
   } else {
     b.className = "status-banner ok";
     $("statusIcon").textContent = "✅";
-    $("statusText").textContent = "System operational";
+    $("statusText").textContent = "Zone safe — access permitted";
     $("statusSub").textContent = "All sensors nominal — ready for RFID scans";
   }
 }
@@ -571,20 +513,20 @@ function renderLog() {
   tbody.innerHTML = logs.slice().reverse().map(e => {
     const time = new Date(e.time).toLocaleTimeString('en-GB');
     const tempCls = e.temp <= -900 ? "bad" : (e.temp >= 40 ? "bad" : "ok");
-    const gasCls  = e.gas >= 1800 ? "bad" : (e.gas < 5 ? "warn" : "ok");
+    const gasCls = e.gas >= 1800 ? "bad" : (e.gas < 5 ? "warn" : "ok");
     const resCls = e.result === "ACCESS GRANTED" ? "ok"
-                 : e.result === "ACCESS DENIED"  ? "bad"
-                 : e.result === "ENTRY BLOCKED"  ? "bad"
-                 : e.blocked ? "warn" : "neutral";
+      : e.result === "ACCESS DENIED" ? "bad"
+        : e.result === "ENTRY BLOCKED" ? "bad"
+          : e.blocked ? "warn" : "neutral";
     return `
       <tr>
         <td>${time}</td>
-        <td><span class="pill ${tempCls}">${e.temp <= -900 ? 'ERR' : e.temp.toFixed(1)+'°'}</span></td>
-        <td>${e.hum <= -900 ? 'ERR' : e.hum.toFixed(0)+'%'}</td>
+        <td><span class="pill ${tempCls}">${e.temp <= -900 ? 'ERR' : e.temp.toFixed(1) + '°'}</span></td>
+        <td>${e.hum <= -900 ? 'ERR' : e.hum.toFixed(0) + '%'}</td>
         <td><span class="pill ${gasCls}">${e.gas}</span></td>
         <td>${e.fire ? '<span class="pill bad">FIRE</span>' : '<span class="pill ok">OK</span>'}</td>
         <td>${e.who || '–'}</td>
-        <td><span class="pill ${resCls}">${e.result || (e.blocked ? e.blockedReason : '—')}</span></td>
+        <td><span class="pill ${resCls}">${e.result || (e.blocked ? 'BLOCKED' : '—')}</span></td>
       </tr>`;
   }).join("");
   $("statLog").textContent = logs.length;
@@ -597,19 +539,17 @@ function renderStats() {
   $("statBlocked").textContent = stats.blocked;
 }
 
-// ---------- Firebase listener ----------
 onValue(ref(db, "device"), snap => {
   const d = snap.val();
   if (!d) {
-    $("connText").textContent = "Waiting for ESP32…";
+    $("connText").textContent = "Waiting for device…";
     return;
   }
 
   lastDeviceMs = Date.now();
 
-  // --- KPIs ---
   const tempOk = typeof d.temp === "number" && d.temp > -900;
-  const humOk  = typeof d.hum  === "number" && d.hum  > -900;
+  const humOk = typeof d.hum === "number" && d.hum > -900;
 
   setKpi("kpiTemp",
     tempOk ? d.temp.toFixed(1) : "ERR",
@@ -642,22 +582,19 @@ onValue(ref(db, "device"), snap => {
   $("kpiWhoFoot").textContent = d.who ? "Last scanned card" : "No card scanned";
 
   const resCls = d.result === "ACCESS GRANTED" ? "ok"
-               : d.result === "ACCESS DENIED"  ? "bad"
-               : d.result === "ENTRY BLOCKED"  ? "bad" : "";
+    : d.result === "ACCESS DENIED" ? "bad"
+      : d.result === "ENTRY BLOCKED" ? "bad" : "";
   setKpi("kpiResult", d.result || "–", "", resCls);
   $("kpiResultFoot").textContent = d.blocked ? (d.reason || "Blocked") : "Access decision";
 
-  // --- Banner ---
   renderBanner(d.blocked, d.reason);
 
-  // --- Chart sample ---
   if (tempOk && typeof d.gas === "number") {
     samples.push({ t: Date.now(), temp: d.temp, gas: d.gas });
     if (samples.length > MAX_SAMPLES) samples.shift();
     drawChart();
   }
 
-  // --- Stats + log ---
   if (d.who && d.who !== lastWho) {
     lastWho = d.who;
     stats.scans++;
@@ -667,9 +604,8 @@ onValue(ref(db, "device"), snap => {
     renderStats();
   }
 
-  // Log entry on any change
-  const logKey = `${d.temp}|${d.hum}|${d.gas}|${d.fire}|${d.who}|${d.result}|${d.blocked}`;
-  if (logKey !== lastResult || d.blocked !== lastBlocked) {
+  const logKey = `${d.temp}|${d.hum}|${d.gas}|${d.fire}|${d.who}|${d.result}|${d.blocked}|${d.reason}`;
+  if (logKey !== lastLogKey || d.blocked !== lastBlocked) {
     logs.push({
       time: Date.now(),
       temp: d.temp,
@@ -682,7 +618,7 @@ onValue(ref(db, "device"), snap => {
       blockedReason: d.reason || ""
     });
     if (logs.length > MAX_LOG) logs.shift();
-    lastResult = logKey;
+    lastLogKey = logKey;
     lastBlocked = d.blocked;
     renderLog();
   }
@@ -690,7 +626,6 @@ onValue(ref(db, "device"), snap => {
   $("connText").textContent = "Live";
 });
 
-// ---------- Connection staleness ----------
 setInterval(() => {
   const stale = Date.now() - lastDeviceMs > STALE_MS;
   const dot = $("connDot");
@@ -698,10 +633,9 @@ setInterval(() => {
   if (stale) $("connText").textContent = "Offline";
 }, 1000);
 
-// ---------- CSV export ----------
 $("btnExport").addEventListener("click", () => {
   if (logs.length === 0) { alert("No events to export"); return; }
-  const headers = ["Timestamp","Temperature (C)","Humidity (%)","Gas ADC","Flame","Card","Result","Blocked","Reason"];
+  const headers = ["Timestamp", "Temperature (C)", "Humidity (%)", "Gas ADC", "Flame", "Card", "Result", "Blocked", "Reason"];
   const rows = logs.map(e => [
     new Date(e.time).toISOString(),
     e.temp <= -900 ? "" : e.temp.toFixed(1),
@@ -713,22 +647,20 @@ $("btnExport").addEventListener("click", () => {
     e.blocked ? "YES" : "NO",
     e.blockedReason
   ]);
-  const csv = [headers, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(",")).join("\n");
+  const csv = [headers, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = `sps-safety-log-${new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')}.csv`;
+  a.download = `hazard-zone-log-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.csv`;
   a.click();
 });
 
-// ---------- Clear log ----------
 $("btnClear").addEventListener("click", () => {
   if (!confirm("Clear all log entries? This cannot be undone.")) return;
   logs = [];
   renderLog();
 });
 
-// ---------- Init ----------
 resizeCanvas();
 renderStats();
 renderLog();
