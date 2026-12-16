@@ -268,9 +268,9 @@
       <div class="kpi-foot" id="kpiWhoFoot">RFID scan</div>
     </div>
     <div class="kpi">
-      <div class="kpi-header"><span class="kpi-label">Gate &amp; Result</span><span class="kpi-icon">🚪</span></div>
+      <div class="kpi-header"><span class="kpi-label">Access Result</span><span class="kpi-icon">✓</span></div>
       <div class="kpi-value" id="kpiResult" style="font-size:16px">–</div>
-      <div class="kpi-foot" id="kpiResultFoot">Gate status</div>
+      <div class="kpi-foot" id="kpiResultFoot">Decision</div>
     </div>
   </div>
 
@@ -293,7 +293,7 @@
     </div>
 
     <div class="panel">
-      <div class="panel-header"><h2 class="panel-title">Session Statistics</h2></div>
+      <div class="panel-header"><h2 class="panel-title">Visible event statistics</h2></div>
       <div class="panel-body">
         <div class="stat-list">
           <div class="stat-row"><span class="stat-label">Total scans</span><span class="stat-value" id="statScans">0</span></div>
@@ -311,10 +311,10 @@
     <div class="panel-header">
       <div>
         <h2 class="panel-title">Event Log</h2>
-        <div class="panel-sub">Stored in Firebase `/logs` · persists across refreshes</div>
+        <div class="panel-sub"><span id="sync">Loading Firebase history…</span><br><span id="writer"></span></div>
       </div>
       <div class="log-controls">
-        <button class="btn" id="btnClear">Clear</button>
+        <button class="btn" id="btnClear">Clear view</button>
         <button class="btn primary" id="btnExport">Export CSV</button>
       </div>
     </div>
@@ -322,7 +322,7 @@
       <table>
         <thead>
           <tr>
-            <th style="width:90px">Time</th>
+            <th style="width:90px">Date &amp; time (IST)</th>
             <th style="width:80px">Temp</th>
             <th style="width:80px">Hum</th>
             <th style="width:80px">Gas</th>
@@ -346,7 +346,7 @@
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
-import { getDatabase, ref, onValue, push, remove, query, limitToLast } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
+import { getDatabase, ref, onValue, query, orderByChild, limitToLast, serverTimestamp, runTransaction } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAHTLs9Rau3f5-WKMZ191fj47jFGFDssLY",
@@ -366,6 +366,7 @@ const $ = id => document.getElementById(id);
 const MAX_SAMPLES = 60;
 const MAX_LOG = 200;
 const STALE_MS = 8000;
+const LOG_COOLDOWN_MS = 5000; // prevents duplicate spam while same card remains
 
 let samples = [];
 let logs = [];
@@ -373,12 +374,8 @@ let stats = { scans: 0, granted: 0, denied: 0, blocked: 0 };
 let lastDeviceMs = 0;
 let sessionStart = Date.now();
 let lastWho = "";
-let lastResult = "";
-let lastGate = "";
 let lastBlocked = null;
-let lastFire = false;
-let lastAlarm = false;
-let initialized = false;
+let lastLoggedMs = 0;
 
 setInterval(() => {
   const d = new Date();
@@ -489,39 +486,34 @@ function drawChart() {
 
 function setKpi(id, value, unit, cls) {
   const el = $(id);
-  el.innerHTML = value + (unit ? `<span class="kpi-unit">${unit}</span>` : "");
+  el.innerHTML = esc(value) + (unit ? `<span class="kpi-unit">${unit}</span>` : "");
   el.className = "kpi-value" + (cls ? " " + cls : "");
 }
 
-function renderBanner(blocked, reason, result, gate) {
+function renderBanner(blocked, reason) {
   const b = $("statusBanner");
   if (blocked) {
     b.className = "status-banner bad";
     $("statusIcon").textContent = "⛔";
-    $("statusText").textContent = "Hazard block — " + (reason || "unsafe condition");
-    $("statusSub").textContent = `Gate: ${gate || 'CLOSED'} · Entry denied until sensors return to normal`;
-  } else if (result === "ACCESS DENIED") {
-    b.className = "status-banner warn";
-    $("statusIcon").textContent = "🚫";
-    $("statusText").textContent = "Access denied (unauthorized card)";
-    $("statusSub").textContent = `Gate: ${gate || 'CLOSED'} · Card not in allowed list`;
+    $("statusText").textContent = "Zone blocked — " + (reason || "hazard alert");
+    $("statusSub").textContent = "Entry denied until conditions are safe";
   } else {
     b.className = "status-banner ok";
     $("statusIcon").textContent = "✅";
     $("statusText").textContent = "Zone safe — access permitted";
-    $("statusSub").textContent = `Gate: ${gate || 'CLOSED'} · All sensors nominal`;
+    $("statusSub").textContent = "All sensors nominal — ready for RFID scans";
   }
 }
 
 function renderLog() {
+  $("statLog").textContent=logs.length;
   const tbody = $("logBody");
   if (logs.length === 0) {
     tbody.innerHTML = '<tr><td colspan="7" class="empty-state">No events recorded yet</td></tr>';
-    $("statLog").textContent = 0;
     return;
   }
   tbody.innerHTML = logs.slice().reverse().map(e => {
-    const time = new Date(e.time).toLocaleTimeString('en-GB');
+    const time = new Date(e.time).toLocaleString('en-GB',{timeZone:'Asia/Kolkata'});
     const tempCls = e.temp <= -900 ? "bad" : (e.temp >= 40 ? "bad" : "ok");
     const gasCls = e.gas >= 1800 ? "bad" : (e.gas < 5 ? "warn" : "ok");
     const resCls = e.result === "ACCESS GRANTED" ? "ok"
@@ -535,8 +527,8 @@ function renderLog() {
         <td>${e.hum <= -900 ? 'ERR' : e.hum.toFixed(0) + '%'}</td>
         <td><span class="pill ${gasCls}">${e.gas}</span></td>
         <td>${e.fire ? '<span class="pill bad">FIRE</span>' : '<span class="pill ok">OK</span>'}</td>
-        <td>${e.who || '–'}</td>
-        <td><span class="pill ${resCls}">${e.result || (e.blocked ? 'BLOCKED' : '—')}</span></td>
+        <td>${esc(e.who || '–')}</td>
+        <td><span class="pill ${resCls}">${esc(e.result || e.type)}</span><br>${esc(e.blockedReason)}${e.fire?' · FIRE':''}${e.alarm?' · GAS':''}</td>
       </tr>`;
   }).join("");
   $("statLog").textContent = logs.length;
@@ -549,16 +541,58 @@ function renderStats() {
   $("statBlocked").textContent = stats.blocked;
 }
 
-// ---------- Load existing logs from Firebase /logs ----------
-const logsQuery = query(ref(db, "logs"), limitToLast(MAX_LOG));
-onValue(logsQuery, snap => {
-  const val = snap.val() || {};
-  logs = Object.values(val).sort((a, b) => a.time - b.time);
-  renderLog();
-  $("statLog").textContent = logs.length;
-});
+function esc(v){
+  const el=document.createElement("span");
+  el.textContent=String(v??"");
+  return el.innerHTML;
+}
+const num=(v,bad=-999)=>Number.isFinite(v)?v:bad;
+const str=v=>typeof v==="string"?v.slice(0,80):"";
+let prior=null,allRows=[],cutoff=0,logError=false;
+function refreshLog(){
+  logs=allRows.filter(e=>e.time>cutoff);
+  const scans=logs.filter(e=>e.type==="SCAN");
+  stats={scans:scans.length,granted:scans.filter(e=>e.result==="ACCESS GRANTED").length,
+    denied:scans.filter(e=>e.result==="ACCESS DENIED").length,
+    blocked:logs.filter(e=>e.blocked).length};
+  renderStats();renderLog();
+}
+onValue(query(ref(db,"eventLogs"),orderByChild("time"),limitToLast(MAX_LOG)),snap=>{
+  allRows=[];
+  snap.forEach(child=>{
+    const e=child.val();
+    if(!e || !Number.isFinite(e.time) || e.time<=0 || e.time>8640000000000000) return;
+    allRows.push({...e,temp:num(e.temp),hum:num(e.hum),gas:num(e.gas,0),who:str(e.who),
+      result:str(e.result),blockedReason:str(e.blockedReason),type:str(e.type)});
+  });
+  refreshLog();
+  if(!logError) $("sync").textContent="Firebase history · latest 200";
+},err=>{logError=true;$("sync").textContent="History read failed · "+err.code;});
 
-// ---------- Listen to device ----------
+// Fallback for original /device firmware. Never log the initial cached value as a new scan.
+function detectEvents(d){
+  const prev=prior; prior=d;
+  if(d.eventWriter==="esp32"){
+    if(!logError) $("writer").textContent="ESP32 event logging";
+    return;
+  }
+  $("writer").textContent="Browser logging · keep this tab open";
+  if(!prev || prev.eventWriter || d.ms<prev.ms) return;
+  const scan=d.who && (prev.who!==d.who || prev.result!==d.result);
+  const changed=["blocked","reason","fire","alarm"].some(k=>prev[k]!==d[k]);
+  if(!scan && !changed) return;
+  const key="web_"+Math.floor((Date.now()+offset-num(d.ms,0))/60000)+"_"+num(d.ms,0);
+  const event={time:serverTimestamp(),type:scan?"SCAN":"STATUS",ms:num(d.ms,0),
+    temp:num(d.temp),hum:num(d.hum),gas:num(d.gas,0),fire:!!d.fire,alarm:!!d.alarm,
+    blocked:!!d.blocked,blockedReason:str(d.reason),who:scan?str(d.who):"",
+    result:scan?str(d.result):(d.blocked?"ENTRY BLOCKED":"READY")};
+  $("sync").textContent="Saving event…";
+  runTransaction(ref(db,"eventLogs/"+key),old=>old===null?event:undefined,{applyLocally:false})
+    .then(()=>{if(!logError)$("sync").textContent="Firebase history · latest 200";})
+    .catch(err=>{logError=true;$("sync").textContent="Event write failed · "+err.code;});
+}
+let offset=0;
+onValue(ref(db,".info/serverTimeOffset"),s=>{offset=num(s.val(),0);});
 onValue(ref(db, "device"), snap => {
   const d = snap.val();
   if (!d) {
@@ -601,15 +635,13 @@ onValue(ref(db, "device"), snap => {
   setKpi("kpiWho", d.who || "–", "", "");
   $("kpiWhoFoot").textContent = d.who ? "Last scanned card" : "No card scanned";
 
-  const gate = d.gate || "CLOSED";
-  const resultLabel = d.result || "–";
   const resCls = d.result === "ACCESS GRANTED" ? "ok"
     : d.result === "ACCESS DENIED" ? "bad"
       : d.result === "ENTRY BLOCKED" ? "bad" : "";
-  setKpi("kpiResult", resultLabel, "", resCls);
-  $("kpiResultFoot").textContent = `Gate ${gate}${d.blocked ? ' · ' + (d.reason || 'Blocked') : ''}`;
+  setKpi("kpiResult", d.result || "–", "", resCls);
+  $("kpiResultFoot").textContent = d.blocked ? (d.reason || "Blocked") : "Access decision";
 
-  renderBanner(d.blocked, d.reason, d.result, gate);
+  renderBanner(d.blocked, d.reason);
 
   if (tempOk && typeof d.gas === "number") {
     samples.push({ t: Date.now(), temp: d.temp, gas: d.gas });
@@ -617,68 +649,9 @@ onValue(ref(db, "device"), snap => {
     drawChart();
   }
 
-  const now = Date.now();
-
-  // First payload: baseline only
-  if (!initialized) {
-    initialized = true;
-    lastWho = d.who || "";
-    lastResult = d.result || "";
-    lastGate = gate;
-    lastBlocked = d.blocked;
-    lastFire = !!d.fire;
-    lastAlarm = !!d.alarm;
-    $("connText").textContent = "Live";
-    return;
-  }
-
-  // Count stats only when a new card scan appears
-  const isNewWho = (d.who || "") !== lastWho && (d.who || "") !== "";
-  if (isNewWho) {
-    stats.scans++;
-    if (d.result === "ACCESS GRANTED") stats.granted++;
-    else if (d.result === "ACCESS DENIED") stats.denied++;
-    if (d.blocked) stats.blocked++;
-    renderStats();
-  }
-
-  // Log when: new card, result change, gate change, blocked/fire/alarm change
-  const isResultChange = (d.result || "") !== lastResult;
-  const isGateChange = gate !== lastGate;
-  const isBlockedChange = d.blocked !== lastBlocked;
-  const isFireChange = !!d.fire !== lastFire;
-  const isAlarmChange = !!d.alarm !== lastAlarm;
-
-  const shouldLog = isNewWho || isResultChange || isGateChange || isBlockedChange || isFireChange || isAlarmChange;
-
-  if (shouldLog) {
-    const entry = {
-      time: now,
-      temp: d.temp,
-      hum: d.hum,
-      gas: d.gas,
-      fire: !!d.fire,
-      who: d.who || "",
-      result: d.result || "",
-      gate,
-      blocked: !!d.blocked,
-      blockedReason: d.reason || ""
-    };
-
-    // Store in Firebase under /logs
-    push(ref(db, "logs"), entry).catch(err => console.error("Log save failed:", err));
-  }
-
-  // Update trackers
-  lastWho = d.who || "";
-  lastResult = d.result || "";
-  lastGate = gate;
-  lastBlocked = d.blocked;
-  lastFire = !!d.fire;
-  lastAlarm = !!d.alarm;
-
+  detectEvents(d);
   $("connText").textContent = "Live";
-});
+},err=>{$("writer").textContent="Device read failed · "+err.code;});
 
 setInterval(() => {
   const stale = Date.now() - lastDeviceMs > STALE_MS;
@@ -689,20 +662,19 @@ setInterval(() => {
 
 $("btnExport").addEventListener("click", () => {
   if (logs.length === 0) { alert("No events to export"); return; }
-  const headers = ["Timestamp", "Temperature (C)", "Humidity (%)", "Gas ADC", "Flame", "Card", "Result", "Gate", "Blocked", "Reason"];
+  const headers = ["Event","Timestamp UTC", "Temperature (C)", "Humidity (%)", "Gas ADC", "Flame", "Card", "Result", "Blocked", "Reason"];
   const rows = logs.map(e => [
-    new Date(e.time).toISOString(),
+    e.type, new Date(e.time).toISOString(),
     e.temp <= -900 ? "" : e.temp.toFixed(1),
     e.hum <= -900 ? "" : e.hum.toFixed(0),
     e.gas,
     e.fire ? "YES" : "NO",
     e.who,
     e.result,
-    e.gate || "",
     e.blocked ? "YES" : "NO",
-    e.blockedReason || ""
+    e.blockedReason
   ]);
-  const csv = [headers, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+  const csv = [headers, ...rows].map(r => r.map(v => `"${String(v).replace(/^[\s]*[=+@-]/,"'$&").replace(/"/g, '""')}"`).join(",")).join("\n");
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
@@ -710,16 +682,10 @@ $("btnExport").addEventListener("click", () => {
   a.click();
 });
 
-$("btnClear").addEventListener("click", async () => {
-  if (!confirm("Clear all log entries from Firebase? This cannot be undone.")) return;
-  try {
-    await remove(ref(db, "logs"));
-    logs = [];
-    renderLog();
-  } catch (err) {
-    console.error("Failed to clear logs:", err);
-    alert("Could not clear logs. Check Firebase permissions.");
-  }
+$("btnClear").addEventListener("click", () => {
+  cutoff=cutoff?0:(allRows.at(-1)?.time||0);
+  $("btnClear").textContent=cutoff?"Restore view":"Clear view";
+  refreshLog();
 });
 
 resizeCanvas();
