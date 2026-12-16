@@ -311,7 +311,7 @@
     <div class="panel-header">
       <div>
         <h2 class="panel-title">Event Log</h2>
-        <div class="panel-sub">Chronological record of access events and hazard alerts</div>
+        <div class="panel-sub">Stored in Firebase · persists across refreshes</div>
       </div>
       <div class="log-controls">
         <button class="btn" id="btnClear">Clear</button>
@@ -346,7 +346,7 @@
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
-import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
+import { getDatabase, ref, onValue, push, set, remove, query, limitToLast } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAHTLs9Rau3f5-WKMZ191fj47jFGFDssLY",
@@ -366,7 +366,6 @@ const $ = id => document.getElementById(id);
 const MAX_SAMPLES = 60;
 const MAX_LOG = 200;
 const STALE_MS = 8000;
-const LOG_COOLDOWN_MS = 5000; // prevents duplicate spam while same card remains
 
 let samples = [];
 let logs = [];
@@ -375,7 +374,10 @@ let lastDeviceMs = 0;
 let sessionStart = Date.now();
 let lastWho = "";
 let lastBlocked = null;
+let lastFire = false;
+let lastAlarm = false;
 let lastLoggedMs = 0;
+let initialized = false;
 
 setInterval(() => {
   const d = new Date();
@@ -509,6 +511,7 @@ function renderLog() {
   const tbody = $("logBody");
   if (logs.length === 0) {
     tbody.innerHTML = '<tr><td colspan="7" class="empty-state">No events recorded yet</td></tr>';
+    $("statLog").textContent = 0;
     return;
   }
   tbody.innerHTML = logs.slice().reverse().map(e => {
@@ -540,6 +543,16 @@ function renderStats() {
   $("statBlocked").textContent = stats.blocked;
 }
 
+// ---------- Load existing logs from Firebase ----------
+const logsQuery = query(ref(db, "logs"), limitToLast(MAX_LOG));
+onValue(logsQuery, snap => {
+  const val = snap.val() || {};
+  logs = Object.values(val).sort((a, b) => a.time - b.time);
+  renderLog();
+  $("statLog").textContent = logs.length;
+});
+
+// ---------- Listen to device ----------
 onValue(ref(db, "device"), snap => {
   const d = snap.val();
   if (!d) {
@@ -596,9 +609,22 @@ onValue(ref(db, "device"), snap => {
     drawChart();
   }
 
-  // --- Stats: only count when a new card is scanned ---
+  const now = Date.now();
+
+  // First payload after page load: just set baseline, don't log
+  if (!initialized) {
+    initialized = true;
+    lastWho = d.who || "";
+    lastBlocked = d.blocked;
+    lastFire = !!d.fire;
+    lastAlarm = !!d.alarm;
+    lastLoggedMs = now;
+    $("connText").textContent = "Live";
+    return;
+  }
+
+  // Stats: only count when a new card is scanned
   if (d.who && d.who !== lastWho) {
-    lastWho = d.who;
     stats.scans++;
     if (d.result === "ACCESS GRANTED") stats.granted++;
     else if (d.result === "ACCESS DENIED") stats.denied++;
@@ -606,43 +632,38 @@ onValue(ref(db, "device"), snap => {
     renderStats();
   }
 
-  // --- Logging: only on card change, blocked-state change, or fire/gas alarm ---
-  const now = Date.now();
-  const cardChanged = d.who && d.who !== lastWho; // note: lastWho already updated above; use a separate tracker
-  // Use a dedicated tracker to avoid missing the change
-  // (We'll track previous values on the object)
-  if (typeof window._prevWho === "undefined") window._prevWho = "";
-  if (typeof window._prevBlocked === "undefined") window._prevBlocked = null;
-  if (typeof window._prevFire === "undefined") window._prevFire = false;
-  if (typeof window._prevAlarm === "undefined") window._prevAlarm = false;
-
-  const isNewCard = (d.who || "") !== window._prevWho && (d.who || "") !== "";
-  const isBlockedChange = d.blocked !== window._prevBlocked;
-  const isFireChange = !!d.fire !== window._prevFire;
-  const isAlarmChange = !!d.alarm !== window._prevAlarm;
+  // Determine if we should log an event
+  const isNewCard = (d.who || "") !== lastWho && (d.who || "") !== "";
+  const isBlockedChange = d.blocked !== lastBlocked;
+  const isFireChange = !!d.fire !== lastFire;
+  const isAlarmChange = !!d.alarm !== lastAlarm;
 
   const shouldLog = isNewCard || isBlockedChange || isFireChange || isAlarmChange;
 
   if (shouldLog && (now - lastLoggedMs > 500 || isNewCard)) {
-    logs.push({
+    const entry = {
       time: now,
       temp: d.temp,
       hum: d.hum,
       gas: d.gas,
-      fire: d.fire,
+      fire: !!d.fire,
       who: d.who || "",
       result: d.result || "",
-      blocked: d.blocked,
+      blocked: !!d.blocked,
       blockedReason: d.reason || ""
-    });
-    if (logs.length > MAX_LOG) logs.shift();
+    };
+
+    // Push to Firebase under /logs
+    push(ref(db, "logs"), entry).catch(err => console.error("Log save failed:", err));
+
     lastLoggedMs = now;
-    window._prevWho = d.who || "";
-    window._prevBlocked = d.blocked;
-    window._prevFire = !!d.fire;
-    window._prevAlarm = !!d.alarm;
-    renderLog();
   }
+
+  // Update trackers
+  lastWho = d.who || "";
+  lastBlocked = d.blocked;
+  lastFire = !!d.fire;
+  lastAlarm = !!d.alarm;
 
   $("connText").textContent = "Live";
 });
@@ -666,7 +687,7 @@ $("btnExport").addEventListener("click", () => {
     e.who,
     e.result,
     e.blocked ? "YES" : "NO",
-    e.blockedReason
+    e.blockedReason || ""
   ]);
   const csv = [headers, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
@@ -676,10 +697,16 @@ $("btnExport").addEventListener("click", () => {
   a.click();
 });
 
-$("btnClear").addEventListener("click", () => {
-  if (!confirm("Clear all log entries? This cannot be undone.")) return;
-  logs = [];
-  renderLog();
+$("btnClear").addEventListener("click", async () => {
+  if (!confirm("Clear all log entries from Firebase? This cannot be undone.")) return;
+  try {
+    await remove(ref(db, "logs"));
+    logs = [];
+    renderLog();
+  } catch (err) {
+    console.error("Failed to clear logs:", err);
+    alert("Could not clear logs. Check Firebase permissions.");
+  }
 });
 
 resizeCanvas();
