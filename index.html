@@ -311,7 +311,7 @@
     <div class="panel-header">
       <div>
         <h2 class="panel-title">Event Log</h2>
-        <div class="panel-sub">Chronological record of sensor readings and access events</div>
+        <div class="panel-sub">Chronological record of access events and hazard alerts</div>
       </div>
       <div class="log-controls">
         <button class="btn" id="btnClear">Clear</button>
@@ -366,6 +366,7 @@ const $ = id => document.getElementById(id);
 const MAX_SAMPLES = 60;
 const MAX_LOG = 200;
 const STALE_MS = 8000;
+const LOG_COOLDOWN_MS = 5000; // prevents duplicate spam while same card remains
 
 let samples = [];
 let logs = [];
@@ -373,8 +374,8 @@ let stats = { scans: 0, granted: 0, denied: 0, blocked: 0 };
 let lastDeviceMs = 0;
 let sessionStart = Date.now();
 let lastWho = "";
-let lastLogKey = "";
-let lastBlocked = false;
+let lastBlocked = null;
+let lastLoggedMs = 0;
 
 setInterval(() => {
   const d = new Date();
@@ -595,6 +596,7 @@ onValue(ref(db, "device"), snap => {
     drawChart();
   }
 
+  // --- Stats: only count when a new card is scanned ---
   if (d.who && d.who !== lastWho) {
     lastWho = d.who;
     stats.scans++;
@@ -604,10 +606,26 @@ onValue(ref(db, "device"), snap => {
     renderStats();
   }
 
-  const logKey = `${d.temp}|${d.hum}|${d.gas}|${d.fire}|${d.who}|${d.result}|${d.blocked}|${d.reason}`;
-  if (logKey !== lastLogKey || d.blocked !== lastBlocked) {
+  // --- Logging: only on card change, blocked-state change, or fire/gas alarm ---
+  const now = Date.now();
+  const cardChanged = d.who && d.who !== lastWho; // note: lastWho already updated above; use a separate tracker
+  // Use a dedicated tracker to avoid missing the change
+  // (We'll track previous values on the object)
+  if (typeof window._prevWho === "undefined") window._prevWho = "";
+  if (typeof window._prevBlocked === "undefined") window._prevBlocked = null;
+  if (typeof window._prevFire === "undefined") window._prevFire = false;
+  if (typeof window._prevAlarm === "undefined") window._prevAlarm = false;
+
+  const isNewCard = (d.who || "") !== window._prevWho && (d.who || "") !== "";
+  const isBlockedChange = d.blocked !== window._prevBlocked;
+  const isFireChange = !!d.fire !== window._prevFire;
+  const isAlarmChange = !!d.alarm !== window._prevAlarm;
+
+  const shouldLog = isNewCard || isBlockedChange || isFireChange || isAlarmChange;
+
+  if (shouldLog && (now - lastLoggedMs > 500 || isNewCard)) {
     logs.push({
-      time: Date.now(),
+      time: now,
       temp: d.temp,
       hum: d.hum,
       gas: d.gas,
@@ -618,8 +636,11 @@ onValue(ref(db, "device"), snap => {
       blockedReason: d.reason || ""
     });
     if (logs.length > MAX_LOG) logs.shift();
-    lastLogKey = logKey;
-    lastBlocked = d.blocked;
+    lastLoggedMs = now;
+    window._prevWho = d.who || "";
+    window._prevBlocked = d.blocked;
+    window._prevFire = !!d.fire;
+    window._prevAlarm = !!d.alarm;
     renderLog();
   }
 
